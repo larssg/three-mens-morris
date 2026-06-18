@@ -1,0 +1,8 @@
+[package]
+name = "three_mens_morris"
+version = "0.1.0"
+edition = "2024"
+default-run = "three_mens_morris"
+
+[dependencies]
+eframe = "0.34.3"

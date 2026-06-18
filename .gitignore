@@ -1,0 +1,6 @@
+# Rust build artifacts
+/three_mens_morris/target/
+
+# Python
+__pycache__/
+*.pyc

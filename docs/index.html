@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#15171c" />
+  <!-- Allow adding to the iOS/Android home screen as a standalone app. -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Three Men's Morris" />
+  <title>Three Men's Morris</title>
+  <style>
+    :root {
+      --bg: #15171c;
+      --panel: #1e2128;
+      --cell: #2c2f38;
+      --line: #3a3e49;
+      --text: #e6e8ec;
+      --muted: #9aa0ab;
+      --x: #50a0ff;
+      --o: #ff786e;
+      --selected: #c9a227;
+      --dest: #3c8f4f;
+      --win: #2f8f4f;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+      gap: 14px;
+    }
+
+    h1 {
+      font-size: clamp(1.2rem, 6vw, 1.7rem);
+      margin: 4px 0 0;
+      text-align: center;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 480px;
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+    }
+
+    .row .label { color: var(--muted); font-size: 0.9rem; }
+
+    label.check {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.95rem;
+    }
+
+    input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--x); }
+
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      padding: 7px 12px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .seg button.active { background: var(--x); color: #07101f; font-weight: 600; }
+
+    button.action {
+      border: 1px solid var(--line);
+      background: var(--cell);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button.action:active { transform: translateY(1px); }
+
+    #status {
+      width: 100%;
+      max-width: 480px;
+      text-align: center;
+      font-size: clamp(1rem, 4.5vw, 1.2rem);
+      min-height: 1.4em;
+    }
+
+    #board {
+      width: min(92vw, 480px, 70vh);
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 2.5%;
+      touch-action: manipulation;
+    }
+
+    .square {
+      background: var(--cell);
+      border: none;
+      border-radius: 10px;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 9cqw;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.12s ease;
+      container-type: size;
+    }
+    .square .mark { font-size: 55cqmin; line-height: 1; }
+    .square .num { font-size: 26cqmin; line-height: 1; opacity: 0.55; }
+    .square.x .mark { color: var(--x); }
+    .square.o .mark { color: var(--o); }
+    .square.selected { background: var(--selected); }
+    .square.dest { background: var(--dest); }
+    .square.win { background: var(--win); }
+    .square.clickable { cursor: pointer; }
+    .square:not(.clickable) { cursor: default; }
+
+    .help {
+      max-width: 480px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.4;
+      padding: 0 6px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Three Men's Morris</h1>
+
+  <div class="panel">
+    <div class="row">
+      <span class="label">Computer plays:</span>
+      <label class="check"><input type="checkbox" id="cpuX" /> X</label>
+      <label class="check"><input type="checkbox" id="cpuO" checked /> O</label>
+      <button class="action" id="newGame" style="margin-left:auto">New game</button>
+    </div>
+    <div class="row">
+      <span class="label">Difficulty:</span>
+      <span class="seg" id="difficulty">
+        <button data-depth="1">Easy</button>
+        <button data-depth="4">Medium</button>
+        <button data-depth="8" class="active">Hard</button>
+      </span>
+    </div>
+  </div>
+
+  <div id="status"></div>
+
+  <div id="board"></div>
+
+  <p class="help">
+    Place your 3 pieces, then move one to an adjacent free square each turn
+    (diagonals only through the center). You can't undo your last move.
+    Line up your 3 pieces to win.
+  </p>
+
+  <script>
+  "use strict";
+
+  // ---- Game rules and AI (mirrors the Rust/Python versions) ----
+
+  const LINES = [
+    [0,1,2],[3,4,5],[6,7,8],   // rows
+    [0,3,6],[1,4,7],[2,5,8],   // columns
+    [0,4,8],[2,4,6],           // diagonals
+  ];
+
+  // Classic board: the center connects to every square; diagonals run only
+  // through the center.
+  const ADJACENCY = [
+    [1,3,4],
+    [0,2,4],
+    [1,4,5],
+    [0,4,6],
+    [0,1,2,3,5,6,7,8],
+    [2,4,8],
+    [3,4,7],
+    [4,6,8],
+    [4,5,7],
+  ];
+
+  const MOVE_LIMIT = 100;
+  const AI_DELAY_MS = 500;
+
+  const other = (p) => (p === "X" ? "O" : "X");
+  const countPieces = (board, p) => board.reduce((n, c) => n + (c === p ? 1 : 0), 0);
+
+  function checkWinner(board) {
+    for (const [a, b, c] of LINES) {
+      if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
+    }
+    return null;
+  }
+
+  function winningLine(board) {
+    for (const line of LINES) {
+      const [a, b, c] = line;
+      if (board[a] && board[a] === board[b] && board[a] === board[c]) return line;
+    }
+    return null;
+  }
+
+  // Returns legal moves as {from, to}; from === null means placing a new piece.
+  function generateMoves(board, player, lastMove) {
+    if (countPieces(board, player) < 3) {
+      const moves = [];
+      for (let i = 0; i < 9; i++) if (!board[i]) moves.push({ from: null, to: i });
+      return moves;
+    }
+    // Movement phase: forbid reversing the player's previous move.
+    let forbidden = null;
+    if (lastMove && lastMove.from !== null) forbidden = { from: lastMove.to, to: lastMove.from };
+
+    const moves = [];
+    for (let src = 0; src < 9; src++) {
+      if (board[src] !== player) continue;
+      for (const dest of ADJACENCY[src]) {
+        if (board[dest]) continue;
+        if (forbidden && forbidden.from === src && forbidden.to === dest) continue;
+        moves.push({ from: src, to: dest });
+      }
+    }
+    return moves;
+  }
+
+  function applyMove(board, player, mv) {
+    if (mv.from !== null) board[mv.from] = "";
+    board[mv.to] = player;
+  }
+
+  function undoMove(board, player, mv) {
+    board[mv.to] = "";
+    if (mv.from !== null) board[mv.from] = player;
+  }
+
+  // Heuristic for non-terminal positions, from the AI's perspective.
+  function evaluate(board, ai) {
+    const opp = other(ai);
+    let score = 0;
+    for (const [a, b, c] of LINES) {
+      const cells = [board[a], board[b], board[c]];
+      const aiCount = cells.filter((x) => x === ai).length;
+      const oppCount = cells.filter((x) => x === opp).length;
+      if (oppCount === 0) score += aiCount;
+      else if (aiCount === 0) score -= oppCount;
+    }
+    return score;
+  }
+
+  // Depth-limited minimax with alpha-beta pruning. Returns {score, move}.
+  function minimax(board, player, ai, depth, maxDepth, alpha, beta, lastMoves) {
+    const winner = checkWinner(board);
+    if (winner === ai) return { score: 100 - depth, move: null };
+    if (winner) return { score: depth - 100, move: null };
+    if (depth >= maxDepth) return { score: evaluate(board, ai), move: null };
+
+    const moves = generateMoves(board, player, lastMoves[player]);
+    if (moves.length === 0) {
+      // A player with no legal move loses.
+      return { score: player === ai ? depth - 100 : 100 - depth, move: null };
+    }
+
+    const opp = other(player);
+    const maximizing = player === ai;
+    let bestScore = maximizing ? -Infinity : Infinity;
+    let bestMove = null;
+
+    for (const mv of moves) {
+      applyMove(board, player, mv);
+      const nextLast = { ...lastMoves, [player]: mv };
+      const { score } = minimax(board, opp, ai, depth + 1, maxDepth, alpha, beta, nextLast);
+      undoMove(board, player, mv);
+
+      if (maximizing) {
+        if (score > bestScore) { bestScore = score; bestMove = mv; }
+        alpha = Math.max(alpha, bestScore);
+      } else {
+        if (score < bestScore) { bestScore = score; bestMove = mv; }
+        beta = Math.min(beta, bestScore);
+      }
+      if (beta <= alpha) break;
+    }
+    return { score: bestScore, move: bestMove };
+  }
+
+  function bestMove(board, player, lastMoves, maxDepth) {
+    return minimax(board, player, player, 0, maxDepth, -Infinity, Infinity, lastMoves).move;
+  }
+
+  // ---- UI state and rendering ----
+
+  const state = {
+    board: Array(9).fill(""),
+    current: "X",
+    lastMoves: { X: null, O: null },
+    selected: null,
+    movesPlayed: 0,
+    outcome: { kind: "ongoing" }, // {kind:"win", who} | {kind:"draw"} | {kind:"ongoing"}
+    isComputer: { X: false, O: true },
+    depth: 8,
+    aiTimer: null,
+  };
+
+  const boardEl = document.getElementById("board");
+  const statusEl = document.getElementById("status");
+  const squares = [];
+  for (let i = 0; i < 9; i++) {
+    const el = document.createElement("button");
+    el.className = "square";
+    el.dataset.index = String(i);
+    boardEl.appendChild(el);
+    squares.push(el);
+  }
+
+  const inPlacement = () => countPieces(state.board, state.current) < 3;
+  const humanTurn = () =>
+    state.outcome.kind === "ongoing" && !state.isComputer[state.current];
+
+  function statusText() {
+    if (state.outcome.kind === "win") return `Player ${state.outcome.who} wins!`;
+    if (state.outcome.kind === "draw") return "It's a draw.";
+    const who = state.isComputer[state.current]
+      ? `Computer (${state.current})`
+      : `Player ${state.current}`;
+    if (inPlacement()) return `${who} to place a piece`;
+    if (state.selected !== null) return `${who}: choose a destination`;
+    return `${who} to move`;
+  }
+
+  function render() {
+    const legal = humanTurn()
+      ? generateMoves(state.board, state.current, state.lastMoves[state.current])
+      : [];
+    const dests =
+      state.selected !== null
+        ? legal.filter((m) => m.from === state.selected).map((m) => m.to)
+        : [];
+    const movable = new Set(legal.map((m) => m.from));
+    const win = state.outcome.kind === "win" ? winningLine(state.board) : null;
+
+    for (let i = 0; i < 9; i++) {
+      const el = squares[i];
+      const mark = state.board[i];
+      el.className = "square" + (mark === "X" ? " x" : mark === "O" ? " o" : "");
+
+      if (win && win.includes(i)) el.classList.add("win");
+      else if (state.selected === i) el.classList.add("selected");
+      else if (dests.includes(i)) el.classList.add("dest");
+
+      // Show the piece, or the position number on empty cells.
+      el.innerHTML = mark
+        ? `<span class="mark">${mark}</span>`
+        : `<span class="num">${i + 1}</span>`;
+
+      // Mark which cells are tappable this turn.
+      let clickable = false;
+      if (humanTurn()) {
+        if (inPlacement()) clickable = !mark;
+        else if (state.selected === null) clickable = movable.has(i);
+        else clickable = i === state.selected || dests.includes(i) || movable.has(i);
+      }
+      el.classList.toggle("clickable", clickable);
+    }
+
+    statusEl.textContent = statusText();
+  }
+
+  function advance(mv) {
+    applyMove(state.board, state.current, mv);
+    state.lastMoves[state.current] = mv;
+    state.movesPlayed += 1;
+    state.selected = null;
+
+    const winner = checkWinner(state.board);
+    if (winner) {
+      state.outcome = { kind: "win", who: winner };
+      render();
+      return;
+    }
+    if (state.movesPlayed >= MOVE_LIMIT) {
+      state.outcome = { kind: "draw" };
+      render();
+      return;
+    }
+
+    state.current = other(state.current);
+    const next = state.current;
+    if (generateMoves(state.board, next, state.lastMoves[next]).length === 0) {
+      // The player to move is stuck and loses.
+      state.outcome = { kind: "win", who: other(next) };
+    }
+    render();
+    scheduleComputer();
+  }
+
+  function scheduleComputer() {
+    clearTimeout(state.aiTimer);
+    if (state.outcome.kind !== "ongoing" || !state.isComputer[state.current]) return;
+    state.aiTimer = setTimeout(() => {
+      if (state.outcome.kind !== "ongoing" || !state.isComputer[state.current]) return;
+      const mv = bestMove(state.board, state.current, state.lastMoves, state.depth);
+      if (mv) advance(mv);
+    }, AI_DELAY_MS);
+  }
+
+  function handleTap(i) {
+    if (!humanTurn()) return;
+
+    if (inPlacement()) {
+      if (!state.board[i]) advance({ from: null, to: i });
+      return;
+    }
+
+    const legal = generateMoves(state.board, state.current, state.lastMoves[state.current]);
+    if (state.selected === null) {
+      if (legal.some((m) => m.from === i)) {
+        state.selected = i;
+        render();
+      }
+      return;
+    }
+    if (i === state.selected) {
+      state.selected = null;
+      render();
+    } else if (legal.some((m) => m.from === state.selected && m.to === i)) {
+      advance({ from: state.selected, to: i });
+    } else if (legal.some((m) => m.from === i)) {
+      state.selected = i;
+      render();
+    }
+  }
+
+  function newGame() {
+    clearTimeout(state.aiTimer);
+    state.board = Array(9).fill("");
+    state.current = "X";
+    state.lastMoves = { X: null, O: null };
+    state.selected = null;
+    state.movesPlayed = 0;
+    state.outcome = { kind: "ongoing" };
+    render();
+    scheduleComputer();
+  }
+
+  // ---- Wire up controls ----
+
+  boardEl.addEventListener("click", (e) => {
+    const sq = e.target.closest(".square");
+    if (sq) handleTap(Number(sq.dataset.index));
+  });
+
+  document.getElementById("cpuX").addEventListener("change", (e) => {
+    state.isComputer.X = e.target.checked;
+    render();
+    scheduleComputer();
+  });
+  document.getElementById("cpuO").addEventListener("change", (e) => {
+    state.isComputer.O = e.target.checked;
+    render();
+    scheduleComputer();
+  });
+
+  const diffEl = document.getElementById("difficulty");
+  diffEl.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    state.depth = Number(btn.dataset.depth);
+    for (const b of diffEl.querySelectorAll("button")) b.classList.toggle("active", b === btn);
+  });
+
+  document.getElementById("newGame").addEventListener("click", newGame);
+
+  newGame();
+  </script>
+</body>
+</html>
